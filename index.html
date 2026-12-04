@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="fi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Siknals</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<meta name="theme-color" content="#F1E6CC">
+<style>
+ :root{--tausta:#F1E6CC;--paneeli:#FBF6EA;--reuna:#1B1B1B;--teksti:#1B1B1B;--himmea:#55524C;--viiva:rgba(27,27,27,.12);
+  --kulta:#A8400F;--varjo:0 4px 0 #1B1B1B}
+ *{box-sizing:border-box}
+ body{font-family:'Space Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;font-weight:500;margin:0;background:var(--tausta);
+  color:var(--teksti);font-size:17px;line-height:1.5;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+ .dela{font-family:'Dela Gothic One','Space Grotesk',sans-serif;font-weight:400}
+ main{max-width:920px;margin:0 auto;padding:28px 20px 60px}
+ button{font-family:inherit;color:inherit}
+ :focus-visible{outline:4px solid #1F8A8A;outline-offset:3px}
+
+ /* ---------- yläpalkki ---------- */
+ .yla{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:26px}
+ .yla h1{margin:0;font-size:34px;line-height:1.1}
+ .merkki-sana{letter-spacing:.22em}
+ .yla .aika{color:var(--himmea);font-size:14px;margin-top:4px}
+ .pyorea{border:3px solid var(--reuna);background:var(--paneeli);border-radius:999px;padding:10px 18px;font-size:15px;font-weight:700;
+  cursor:pointer;box-shadow:var(--varjo);transition:transform .08s,box-shadow .08s;display:inline-flex;align-items:center;gap:8px;
+  text-decoration:none;color:var(--teksti);min-height:46px}
+ .pyorea:active{transform:translateY(3px);box-shadow:0 1px 0 #1B1B1B}
+ .pyorea:disabled{opacity:.55;cursor:wait}
+
+ /* ---------- päävalikko ---------- */
+ .tervehdys{background:var(--reuna);color:var(--tausta);border-radius:24px;padding:22px 26px;margin-bottom:22px;
+  display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+ .tervehdys .iso{font-size:44px;line-height:1}
+ .tervehdys .pieni{font-size:16px;opacity:.85}
+ .ruudukko{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+ .laatta{position:relative;border:3px solid var(--reuna);border-radius:28px;background:var(--paneeli);padding:22px 22px 20px;
+  min-height:230px;cursor:pointer;text-align:left;box-shadow:0 6px 0 #1B1B1B;transition:transform .1s,box-shadow .1s;
+  display:flex;flex-direction:column;justify-content:space-between}
+ .laatta:hover{transform:translateY(-3px);box-shadow:0 9px 0 #1B1B1B}
+ .laatta:active{transform:translateY(4px);box-shadow:0 2px 0 #1B1B1B}
+ .kuva-ikoni{display:block;width:96px;height:90px}
+ .kuva-ikoni svg{width:100%;height:100%;display:block}
+ .pieni-ikoni{width:60px;height:56px;display:flex;align-items:center;justify-content:center;flex:none}
+ .laatta .nro{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--himmea);margin-top:14px}
+ .laatta .aanne{font-size:12px;font-weight:700;letter-spacing:.14em;color:#D7263D;margin-top:4px}
+ .tervehdys .motto{font-size:30px;line-height:1.05;color:var(--tausta)} .tervehdys .motto span{color:#F4B400}
+ .tervehdys .luvut{display:flex;gap:34px;text-align:right}
+ .laatta .ikoni{width:58px;height:58px;border-radius:18px;border:3px solid var(--reuna);display:flex;align-items:center;justify-content:center}
+ .laatta .ikoni svg{width:30px;height:30px}
+ .laatta .nimi{font-size:26px;line-height:1.1;margin-top:2px}
+ .laatta .kuvaus{color:var(--himmea);font-size:15px;margin-top:2px}
+ .merkki{position:absolute;top:18px;right:18px;min-width:52px;height:52px;padding:0 12px;border-radius:999px;background:var(--reuna);
+  color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px}
+ .merkki.nolla{background:transparent;color:var(--himmea);border:3px dashed var(--viiva)}
+ .alarivi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;margin-top:18px}
+ .alarivi .pyorea{justify-content:center;border-radius:20px;min-height:64px;font-size:16px}
+
+ /* ---------- listanäkymä ---------- */
+ .takaisin{margin-bottom:18px}
+ .otsikkorivi{display:flex;align-items:center;gap:14px;margin-bottom:18px}
+ .otsikkorivi .ikoni{width:52px;height:52px;border-radius:16px;border:3px solid var(--reuna);display:flex;align-items:center;justify-content:center;flex:none}
+ .otsikkorivi .ikoni svg{width:26px;height:26px}
+ .otsikkorivi h2{margin:0;font-size:30px;line-height:1.1}
+ .valinnat{display:inline-flex;border:3px solid var(--reuna);border-radius:999px;overflow:hidden;background:var(--paneeli);margin-bottom:12px;flex-wrap:wrap}
+ .valinnat button{border:0;background:none;padding:10px 18px;font-size:15px;font-weight:700;cursor:pointer;min-height:44px}
+ .valinnat button+button{border-left:3px solid var(--reuna)}
+ .valinnat button.valittu{background:var(--reuna);color:var(--tausta)}
+ .rajaus{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:22px}
+ .rajaus select,.rajaus input{border:3px solid var(--reuna);border-radius:999px;background:var(--paneeli);padding:10px 16px;
+  font-family:inherit;font-size:15px;font-weight:700;min-height:48px;color:var(--teksti)}
+ .rajaus input{flex:1;min-width:180px}
+
+ .kortti{background:var(--paneeli);border:3px solid var(--reuna);border-radius:22px;padding:18px 20px;margin-bottom:16px;position:relative}
+ .kortti .tilapallo{position:absolute;top:20px;right:20px;width:16px;height:16px;border-radius:50%;border:3px solid var(--reuna)}
+ .kortti .yritys{font-size:21px;line-height:1.2;padding-right:30px}
+ .kortti .meta{color:var(--himmea);font-size:14px;margin-top:4px}
+ .kortti .otsikko{font-size:18px;font-weight:700;margin:10px 0 6px;line-height:1.35}
+ .kortti .otsikko a{color:var(--teksti);text-decoration-thickness:2px;text-underline-offset:4px}
+ .tagit{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+ .tagi{background:var(--tausta);border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700}
+ .tagi.vahva{background:#F4B400}
+ .pisteet{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--kulta)}
+ .toiminnot{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
+ .toiminnot .pyorea{min-height:42px;padding:8px 16px;font-size:14px;box-shadow:0 3px 0 #1B1B1B}
+ .tilavalinta{border:3px solid var(--reuna);border-radius:999px;padding:8px 14px;font-family:inherit;font-weight:700;font-size:14px;
+  min-height:42px;cursor:pointer;background:var(--paneeli)}
+ .runko{margin-top:14px;background:var(--tausta);border-radius:16px;padding:14px 18px;display:none}
+ .runko.auki{display:block}
+ .runko ol{margin:0;padding-left:22px} .runko li{margin-bottom:8px;font-size:16px}
+ .runko li b{display:block;font-size:12px;letter-spacing:.06em;color:var(--kulta)}
+ .kentat{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px 20px;margin-top:10px;font-size:15px}
+ .kentat b{display:block;font-size:12px;letter-spacing:.06em;color:var(--himmea);text-transform:uppercase}
+ textarea{width:100%;min-height:70px;margin-top:12px;border:3px solid var(--reuna);border-radius:14px;background:#fff;
+  font-family:inherit;font-size:15px;padding:10px 12px;display:none}
+ textarea.auki{display:block}
+ .tyhja{text-align:center;padding:50px 20px;color:var(--himmea);font-size:18px}
+ .lisaa{display:block;margin:6px auto 0}
+ table{width:100%;border-collapse:collapse;font-size:15px}
+ td,th{padding:10px 8px;border-bottom:2px solid var(--viiva);text-align:left;vertical-align:top}
+ th{font-size:12px;letter-spacing:.06em;color:var(--himmea);text-transform:uppercase}
+ .kuva{position:relative;height:420px}
+ .ilmoitus{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--reuna);color:var(--tausta);
+  border-radius:999px;padding:12px 22px;font-weight:700;font-size:15px;display:none;z-index:9}
+ @media (max-width:640px){
+  body{font-size:16px} main{padding:20px 14px 60px}
+  .ruudukko{gap:12px} .laatta{min-height:160px;padding:16px;border-radius:22px}
+  .laatta .nimi{font-size:19px} .laatta .kuvaus{display:none} .kuva-ikoni{width:66px;height:62px}
+  .laatta .nro{font-size:11px;margin-top:10px} .laatta .aanne{font-size:10px;letter-spacing:.08em}
+  .tervehdys .motto{font-size:24px} .tervehdys .luvut{gap:20px} .alarivi{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+  .merkki{min-width:42px;height:42px;font-size:18px;top:14px;right:14px}
+  .tervehdys .iso{font-size:34px} .alarivi{grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .alarivi .pyorea{font-size:13px;padding:8px}
+  .valinnat button{padding:8px 12px;font-size:13px}
+ }
+</style></head><body><main id="sovellus"></main><div class="ilmoitus" id="ilmoitus"></div>
+
+<link rel="apple-touch-icon" href="icon.png"><link rel="manifest" href="manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Siknals">
+<style>
+ #portti{position:fixed;inset:0;background:#F1E6CC;z-index:20;display:flex;align-items:center;justify-content:center;padding:24px}
+ #portti form{width:100%;max-width:360px;text-align:center}
+ #portti h1{font-family:'Dela Gothic One',sans-serif;font-weight:400;letter-spacing:.22em;font-size:34px;margin:14px 0 22px}
+ #portti input[type=password]{width:100%;border:3px solid #1B1B1B;border-radius:999px;padding:14px 18px;font-size:17px;
+  font-family:inherit;background:#FBF6EA;margin-bottom:12px}
+ #portti label{display:block;margin:6px 0 16px;font-size:15px}
+ #portti button{width:100%;border:3px solid #1B1B1B;background:#1B1B1B;color:#F1E6CC;border-radius:999px;padding:14px;
+  font-size:17px;font-weight:700;font-family:inherit;box-shadow:0 4px 0 #555}
+ #virhe{color:#B71C2E;font-weight:700;min-height:24px;margin-top:12px}
+</style>
+<div id="portti" style="display:none"><form id="lomake">
+ <img src="icon.png" width="96" height="96" alt="">
+ <h1>SIKNALS</h1>
+ <input type="password" id="ss" placeholder="Salasana" autocomplete="current-password">
+ <label><input type="checkbox" id="mm" checked> Muista tällä laitteella</label>
+ <button type="submit">Avaa</button><div id="virhe"></div></form></div>
+<script>
+window.SIKNALS_STAATTINEN = true;
+(function(){
+  const AVAIN = 'siknals_avain';
+  let ratkaise; const lupaus = new Promise(r => ratkaise = r);
+  const alkup = window.fetch.bind(window);
+  window.fetch = async (url) => {
+    if (url === '/data') return new Response(JSON.stringify(await lupaus));
+    return new Response('{"ok":false}', {status: 403});
+  };
+  const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const tob64 = u => btoa(String.fromCharCode(...u));
+  async function johda(ss, sl, k){
+    const a = await crypto.subtle.importKey('raw', new TextEncoder().encode(ss), 'PBKDF2', false, ['deriveBits']);
+    return new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:sl, iterations:k}, a, 512));
+  }
+  async function pura(P, raaka){
+    const aes = await crypto.subtle.importKey('raw', raaka.slice(0,32), 'AES-CTR', false, ['decrypt']);
+    const mac = await crypto.subtle.importKey('raw', raaka.slice(32), {name:'HMAC', hash:'SHA-256'}, false, ['verify']);
+    const iv = b64(P.iv), c = b64(P.data), v = new Uint8Array(iv.length + c.length); v.set(iv); v.set(c, iv.length);
+    if (!await crypto.subtle.verify('HMAC', mac, b64(P.mac), v)) throw new Error('salasana');
+    const t = await crypto.subtle.decrypt({name:'AES-CTR', counter: iv, length: 64}, aes, c);
+    const virta = new Blob([t]).stream().pipeThrough(new DecompressionStream('deflate'));
+    return JSON.parse(await new Response(virta).text());
+  }
+  async function alku(){
+    const P = await (await alkup('data.json?' + Date.now(), {cache:'no-store'})).json();
+    try {
+      const m = localStorage.getItem(AVAIN);
+      if (m && m.split(':')[0] === P.suola) { ratkaise(await pura(P, b64(m.split(':')[1]))); return; }
+    } catch (e) {}
+    const portti = document.getElementById('portti'); portti.style.display = 'flex';
+    document.getElementById('lomake').onsubmit = async ev => {
+      ev.preventDefault(); const v = document.getElementById('virhe'); v.textContent = 'Avataan…';
+      try {
+        const raaka = await johda(document.getElementById('ss').value, b64(P.suola), P.kierrokset);
+        const d = await pura(P, raaka);
+        if (document.getElementById('mm').checked) { try { localStorage.setItem(AVAIN, P.suola + ':' + tob64(raaka)); } catch (e) {} }
+        portti.style.display = 'none'; ratkaise(d);
+      } catch (e) { v.textContent = 'Väärä salasana.'; }
+    };
+  }
+  alku();
+})();
+</script>
+<script>
+const TILAT = ["Uusi","Käsittelyssä","Käsitelty","Voitettu","Hävitty","Ei relevantti"];
+const VARI = {"Uusi":"#F4B400","Käsittelyssä":"#1F8A8A","Käsitelty":"#B5B2AB","Voitettu":"#1E6B47","Hävitty":"#B71C2E","Ei relevantti":"#E4DDCC"};
+const K="#1B1B1B", P="#D7263D", Y="#F4B400", T="#2B2E2A", C="#F1E6CC", W="#FFFDF6";
+const IKONI = {
+  uutiset:`<svg viewBox="0 0 90 84" role="img" aria-label="Kohdeyritykset">
+    <line x1="45" y1="4" x2="45" y2="21" stroke="${K}" stroke-width="4" stroke-linecap="round"/>
+    <polygon points="47,4 63,9 47,14" fill="${Y}"/>
+    <rect x="14" y="20" width="62" height="58" rx="10" fill="${P}"/>
+    <rect x="22" y="30" width="11" height="11" rx="3" fill="${T}"/><rect x="40" y="30" width="11" height="11" rx="3" fill="${T}"/>
+    <rect x="58" y="30" width="11" height="11" rx="3" fill="${Y}"/>
+    <rect x="22" y="47" width="11" height="11" rx="3" fill="${T}"/><rect x="58" y="47" width="11" height="11" rx="3" fill="${T}"/>
+    <rect x="38" y="58" width="14" height="20" rx="4" fill="${Y}"/><circle cx="48" cy="69" r="1.8" fill="${K}"/>
+    <rect x="6" y="77" width="78" height="5" rx="2.5" fill="${K}"/></svg>`,
+  markkina:`<svg viewBox="0 0 90 84" role="img" aria-label="Markkinahaku">
+    <line x1="58" y1="56" x2="80" y2="78" stroke="${P}" stroke-width="13" stroke-linecap="round"/>
+    <line x1="55" y1="53" x2="61" y2="59" stroke="${K}" stroke-width="13"/>
+    <circle cx="36" cy="35" r="29" fill="${Y}"/><circle cx="36" cy="35" r="20" fill="${T}"/>
+    <circle cx="36" cy="35" r="11" fill="${P}"/><circle cx="36" cy="35" r="4.5" fill="${C}"/>
+    <circle cx="26" cy="25" r="4" fill="${C}" opacity=".9"/></svg>`,
+  tyopaikat:`<svg viewBox="0 0 90 84" role="img" aria-label="Rekrytoinnit">
+    <rect x="37" y="1" width="16" height="13" rx="4" fill="${K}"/>
+    <rect x="12" y="10" width="66" height="71" rx="12" fill="${P}"/>
+    <rect x="22" y="20" width="46" height="34" rx="8" fill="${T}"/>
+    <circle cx="45" cy="32" r="7.5" fill="${Y}"/><path d="M30 54 Q45 36 60 54 Z" fill="${Y}"/>
+    <rect x="22" y="60" width="46" height="6" rx="3" fill="${C}"/><rect x="22" y="70" width="28" height="5" rx="2.5" fill="${C}"/></svg>`,
+  raportit:`<svg viewBox="0 0 90 84" role="img" aria-label="Raportit">
+    <rect x="24" y="4" width="56" height="72" rx="8" fill="${T}"/>
+    <rect x="12" y="11" width="56" height="70" rx="8" fill="${W}" stroke="${K}" stroke-width="3"/>
+    <path d="M13.5 26 V19 a6.5 6.5 0 0 1 6.5 -6.5 h40 a6.5 6.5 0 0 1 6.5 6.5 V26 Z" fill="${P}"/>
+    <rect x="21" y="52" width="9" height="20" rx="2" fill="${Y}"/><rect x="35" y="43" width="9" height="29" rx="2" fill="${P}"/>
+    <rect x="49" y="34" width="9" height="38" rx="2" fill="${T}"/><rect x="19" y="72" width="42" height="3" rx="1.5" fill="${K}"/></svg>`,
+  tilastot:'<svg viewBox="0 0 24 24" fill="none" stroke="#1B1B1B" stroke-width="2.4" stroke-linecap="round"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>',
+};
+const OSIOT = [
+  {l:"uutiset",   nro:"01", nimi:"Kohdeyritykset", aanne:"KOH-DE-Y-RI-TYK-SET", kuvaus:"Omat kohteet"},
+  {l:"markkina",  nro:"02", nimi:"Markkinahaku",   aanne:"MARK-KI-NA-HA-KU",    kuvaus:"Koko markkina"},
+  {l:"tyopaikat", nro:"03", nimi:"Rekrytoinnit",   aanne:"REK-RY-TOIN-NIT",     kuvaus:"Avoimet paikat"},
+  {l:"raportit",  nro:"04", nimi:"Raportit",       aanne:"RA-POR-TIT",          kuvaus:"Luettu valmiiksi"},
+];
+const ST = !!window.SIKNALS_STAATTINEN;
+let data = {}, tila = {nakyma:"valikko", suodin:"Avoimet", yritys:"", haku:""}, kaavio = null;
+const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pvm = s => { if(!s) return ""; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString("fi-FI"); };
+const rivit = l => l === "voitetut"
+  ? ["uutiset","markkina","tyopaikat","raportit"].flatMap(x => Object.values(data[x] || {}).map(r => ({...r, _l:x})))
+  : Object.values(data[l] || {}).map(r => ({...r, _l:l}));
+const avoimet = l => rivit(l).filter(r => ["Uusi","Käsittelyssä"].includes(r.Tila)).length;
+const uudet = l => rivit(l).filter(r => r.Tila === "Uusi").length;
+const app = document.getElementById("sovellus");
+
+function ilmoita(t){ const i = document.getElementById("ilmoitus"); i.textContent = t; i.style.display = "block";
+  clearTimeout(ilmoita.t); ilmoita.t = setTimeout(() => i.style.display = "none", 2600); }
+
+async function lataa(){
+  data = await (await fetch("/data")).json(); piirra();
+  if (data.paivitys_kaynnissa) setTimeout(lataa, 5000);
+}
+
+function yla(){
+  const ajat = Object.values(data.paivitetty || {}).sort();
+  const aika = ajat.length ? new Date(ajat[ajat.length-1]).toLocaleString("fi-FI",{weekday:"short",day:"numeric",month:"numeric",hour:"2-digit",minute:"2-digit"}) : "";
+  return `<div class="yla"><div><h1 class="dela merkki-sana" aria-label="Siknals">SIKNALS</h1><div class="aika">${aika ? "Päivitetty " + aika : "Ei vielä päivitetty – paina Päivitä"}</div></div>
+    ${ST ? "" : `<button class="pyorea" id="paivita" ${data.paivitys_kaynnissa ? "disabled" : ""}>${data.paivitys_kaynnissa ? "Päivitetään…" : "↻ Päivitä"}</button>`}</div>`;
+}
+
+function piirra(){
+  if (tila.nakyma === "valikko") piirraValikko();
+  else if (tila.nakyma === "tilastot") piirraTilastot();
+  else piirraLista(tila.nakyma);
+  const p = document.getElementById("paivita");
+  if (p) p.onclick = async () => { await fetch("/paivita", {method:"POST"}); ilmoita("Päivitys käynnissä – kestää muutaman minuutin"); setTimeout(lataa, 1500); };
+}
+
+function piirraValikko(){
+  const tanaan = new Date().toISOString().slice(0,10);
+  const kaikki = OSIOT.flatMap(o => rivit(o.l));
+  const uusiaTanaan = kaikki.filter(r => (r["Lisätty"]||"").startsWith(tanaan)).length;
+  const avoinna = OSIOT.reduce((s,o) => s + avoimet(o.l), 0);
+  const voitetut = kaikki.filter(r => r.Tila === "Voitettu").length;
+  app.innerHTML = yla() + `
+    <div class="tervehdys"><div class="motto dela">Signaali.<br>Soitto.<br><span>Sopimus.</span></div>
+      <div class="luvut"><div><div class="iso dela">${uusiaTanaan}</div><div class="pieni">uutta tänään</div></div>
+      <div><div class="iso dela">${avoinna}</div><div class="pieni">avointa soitettavaa</div></div></div></div>
+    <div class="ruudukko">${OSIOT.map(o => `
+      <button class="laatta" data-l="${o.l}">
+        <span class="merkki dela ${uudet(o.l) ? "" : "nolla"}" title="uusia">${uudet(o.l)}</span>
+        <span class="kuva-ikoni">${IKONI[o.l]}</span>
+        <span><div class="nro">${o.nro} / ${o.kuvaus}</div><div class="nimi dela">${o.nimi}</div><div class="aanne">[${o.aanne}]</div></span>
+      </button>`).join("")}</div>
+    <div class="alarivi">
+      <button class="pyorea" data-l="tilastot">${IKONI.tilastot.replace('<svg','<svg width="20" height="20"')} Tilastot</button>
+      <button class="pyorea" data-l="voitetut">🏆 Voitetut (${voitetut})</button>
+      ${ST ? "" : `<a class="pyorea" href="/excel">⬇ Excel</a>`}
+    </div>`;
+  app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => {
+    if (b.dataset.l === "voitetut") { tila = {...tila, nakyma:"voitetut", suodin:"Voitettu", yritys:"", haku:""}; }
+    else tila = {...tila, nakyma:b.dataset.l, suodin:"Avoimet", yritys:"", haku:""};
+    piirra(); window.scrollTo(0,0);
+  });
+}
+
+function otsikko(l){
+  const o = OSIOT.find(x => x.l === l) || (l === "voitetut" ? {nimi:"Voitetut"} : {nimi:"Tilastot"});
+  return `<button class="pyorea takaisin" id="takaisin">‹ Valikko</button>
+    <div class="otsikkorivi"><span class="kuva-ikoni pieni-ikoni">${l === "voitetut" ? '<span style="font-size:34px">🏆</span>' : (IKONI[l] || IKONI.tilastot)}</span><h2 class="dela">${o.nimi}</h2></div>`;
+}
+
+function kytkeTakaisin(){ document.getElementById("takaisin").onclick = () => { tila.nakyma = "valikko"; piirra(); window.scrollTo(0,0); }; }
+
+function suodata(l){
+  const h = tila.haku.toLowerCase();
+  return rivit(l).filter(r =>
+    (tila.suodin === "Kaikki" || (tila.suodin === "Avoimet" ? ["Uusi","Käsittelyssä"].includes(r.Tila) : r.Tila === tila.suodin)) &&
+    (!tila.yritys || r.Yritys === tila.yritys) && (!h || JSON.stringify(r).toLowerCase().includes(h)));
+}
+
+function runkoHtml(r){
+  if (!r.Puhelurunko) return "";
+  return `<div class="runko"><ol>` + r.Puhelurunko.split("\n").map(x => {
+    const m = x.match(/^\d+\.\s*([^:]+):\s*(.*)$/); return m ? `<li><b>${e(m[1])}</b>${e(m[2])}</li>` : `<li>${e(x)}</li>`; }).join("") + `</ol></div>`;
+}
+
+function kortti(l, s){
+  const raportti = l === "raportit";
+  const otsikkoTeksti = raportti ? (s.Myyntikulma && s.Myyntikulma !== "-" ? s.Myyntikulma : s.Raportti) : s["Uutisen otsikko"];
+  const linkki = !raportti && s.Linkki && String(s.Linkki).startsWith("http");
+  const tagit = (raportti ? [s.Raporttityyppi].filter(Boolean) : (s.Signaali||"").split(", ").filter(Boolean))
+    .map(t => `<span class="tagi ${t==="Oma alue"?"vahva":""}">${e(t)}</span>`).join("");
+  const kentat = raportti ? ["Tavoitteet","Suunnitellut toimenpiteet","Haasteet","Kohteet"].filter(k => s[k] && s[k] !== "-")
+    .map(k => `<div><b>${k}</b>${e(s[k])}</div>`).join("") : "";
+  return `<div class="kortti" data-id="${e(s.id)}" data-l="${l}">
+    <span class="tilapallo" style="background:${VARI[s.Tila]||VARI.Uusi}" title="${e(s.Tila)}"></span>
+    <div class="yritys dela">${e(s.Yritys)}</div>
+    <div class="meta">${[raportti ? e(s.Raportti) : pvm(s.Pvm), e(s["Lähde"]||""), raportti ? e(s.Maininnat||"") : ""].filter(Boolean).join(" · ")}
+      &nbsp;<span class="pisteet">★ ${e(s.Pisteet)}</span></div>
+    <div class="otsikko">${linkki ? `<a href="${e(s.Linkki)}" target="_blank" rel="noopener">${e(otsikkoTeksti)}</a>` : e(otsikkoTeksti)}</div>
+    ${tagit ? `<div class="tagit">${tagit}</div>` : ""}
+    ${kentat ? `<div class="kentat">${kentat}</div>` : ""}
+    ${runkoHtml(s)}
+    ${ST ? (s.Muistiinpanot ? `<div class="runko auki"><b>Muistiinpanot</b><br>${e(s.Muistiinpanot)}</div>` : "") : `<textarea placeholder="Muistiinpanot: kenelle soitit, mitä sovittiin…" class="${s.Muistiinpanot ? "auki" : ""}">${e(s.Muistiinpanot)}</textarea>`}
+    <div class="toiminnot">
+      ${s.Puhelurunko ? `<button class="pyorea nayta-runko">📞 Puhelurunko</button>` : ""}
+      ${ST ? `<span class="tilavalinta" style="cursor:default;background:${VARI[s.Tila]||VARI.Uusi};color:${["Uusi","Käsitelty","Ei relevantti"].includes(s.Tila)?"#1B1B1B":"#fff"}">${e(s.Tila||"Uusi")}</span>` : `<select class="tilavalinta" aria-label="Tila" style="background:${VARI[s.Tila]||VARI.Uusi};color:${["Uusi","Käsitelty","Ei relevantti"].includes(s.Tila)?"#1B1B1B":"#fff"}">
+        ${TILAT.map(t => `<option ${t===s.Tila?"selected":""}>${t}</option>`).join("")}</select>
+      <button class="pyorea nayta-muistio">✎ Muistio</button>`}
+      ${!ST && l === "markkina" && s.Yritys !== "(tuntematon)" ? `<button class="pyorea seuraa">+ Seuraa</button>` : ""}
+      ${!ST && s.Tila === "Uusi" ? `<button class="pyorea turha" title="Piilota tämä signaali">✕ Ei relevantti</button>` : ""}
+    </div></div>`;
+}
+
+function piirraLista(l){
+  if (l === "poiminnat") return piirraPoiminnat();
+  const lista = suodata(l);
+  const jarj = t => TILAT.indexOf(t || "Uusi");
+  lista.sort((a,b) => jarj(a.Tila) - jarj(b.Tila) || (b.Pisteet||0) - (a.Pisteet||0) ||
+    String(b.Pvm||b["Lisätty"]||"").localeCompare(String(a.Pvm||a["Lisätty"]||"")));
+  const yritykset = [...new Set(rivit(l).map(r => r.Yritys))].sort();
+  const naytetaan = tila.raja || 30;
+  app.innerHTML = otsikko(l) + `
+    <div class="valinnat" ${l === "voitetut" ? 'style="display:none"' : ""}>${["Avoimet","Kaikki","Voitettu","Hävitty"].map(t =>
+      `<button class="${t===tila.suodin?"valittu":""}" data-s="${t}">${t === "Voitettu" ? "Voitetut" : t === "Hävitty" ? "Hävityt" : t}</button>`).join("")}</div>
+    <div class="rajaus"><select id="yritys"><option value="">Kaikki yritykset</option>${yritykset.map(y =>
+      `<option ${y===tila.yritys?"selected":""}>${e(y)}</option>`).join("")}</select>
+      <input type="search" id="haku" placeholder="Hae…" value="${e(tila.haku)}"></div>
+    ${l === "raportit" ? `<button class="pyorea" id="poiminnat" style="margin-bottom:18px">Näytä raporttien lauseet</button>` : ""}
+    <div id="kortit">${lista.length ? lista.slice(0, naytetaan).map(s => kortti(s._l, s)).join("") : `<div class="tyhja">Ei signaaleja tällä rajauksella 🎉</div>`}</div>
+    ${lista.length > naytetaan ? `<button class="pyorea lisaa" id="lisaa">Näytä lisää (${lista.length - naytetaan})</button>` : ""}`;
+  kytkeTakaisin();
+  app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { tila.suodin = b.dataset.s; tila.raja = 30; piirra(); });
+  document.getElementById("yritys").onchange = ev => { tila.yritys = ev.target.value; piirra(); };
+  const haku = document.getElementById("haku");
+  haku.oninput = ev => { tila.haku = ev.target.value; clearTimeout(haku.t); haku.t = setTimeout(() => { piirra();
+    const h = document.getElementById("haku"); h.focus(); h.setSelectionRange(h.value.length, h.value.length); }, 300); };
+  const lisaa = document.getElementById("lisaa"); if (lisaa) lisaa.onclick = () => { tila.raja = naytetaan + 30; piirra(); };
+  const pm = document.getElementById("poiminnat"); if (pm) pm.onclick = () => { tila.nakyma = "poiminnat"; piirra(); };
+  app.querySelectorAll(".kortti[data-id]").forEach(k => {
+    const id = k.dataset.id, l = k.dataset.l;
+    const rb = k.querySelector(".nayta-runko"); if (rb) rb.onclick = () => k.querySelector(".runko").classList.toggle("auki");
+    if (ST) { return; }
+    k.querySelector(".nayta-muistio").onclick = () => { const t = k.querySelector("textarea"); t.classList.toggle("auki"); t.focus(); };
+    k.querySelector("textarea").onblur = async ev => {
+      if ((data[l][id].Muistiinpanot || "") === ev.target.value) return;
+      await fetch("/tila", {method:"POST", body: JSON.stringify({lista:l, id, muistiinpanot: ev.target.value})});
+      data[l][id].Muistiinpanot = ev.target.value; ilmoita("Muistiinpano tallennettu");
+    };
+    k.querySelector(".tilavalinta").onchange = async ev => {
+      await fetch("/tila", {method:"POST", body: JSON.stringify({lista:l, id, tila: ev.target.value})});
+      data[l][id].Tila = ev.target.value; ilmoita(`Tila: ${ev.target.value}`); piirra();
+    };
+    const tb = k.querySelector(".turha"); if (tb) tb.onclick = async () => {
+      await fetch("/tila", {method:"POST", body: JSON.stringify({lista:l, id, tila:"Ei relevantti"})});
+      data[l][id].Tila = "Ei relevantti"; ilmoita("Piilotettu – löytyy Kaikki-näkymästä"); piirra();
+    };
+    const sb = k.querySelector(".seuraa"); if (sb) sb.onclick = async () => {
+      const y = prompt("Lisää kohdelistaan (korjaa nimi tarvittaessa):", data[l][id].Yritys); if (!y) return;
+      const r = await (await fetch("/seuraa", {method:"POST", body: JSON.stringify({yritys: y})})).json();
+      ilmoita(r.ok ? `${y} lisätty seurattaviin` : "Ei lisätty"); sb.disabled = true;
+    };
+  });
+}
+
+function piirraPoiminnat(){
+  const r = rivit("poiminnat").sort((a,b) => (a.Yritys||"").localeCompare(b.Yritys||"") || b.Pisteet - a.Pisteet);
+  app.innerHTML = otsikko("raportit").replace(">Raportit<", ">Raporttien lauseet<") +
+    (r.length ? `<div class="kortti"><table><tr><th>Yritys</th><th>Raportti</th><th>Lause</th></tr>` +
+      r.map(p => `<tr><td><b>${e(p.Yritys)}</b></td><td>${e(p.Raportti)}<br><span class="meta">s. ${e(p.Sivu)}</span></td><td>${e(p["Lause raportista"])}</td></tr>`).join("") +
+      `</table></div>` : `<div class="tyhja">Ei poimintoja vielä.</div>`);
+  kytkeTakaisin();
+}
+
+function piirraTilastot(){
+  app.innerHTML = otsikko("tilastot") + `<div class="kortti"><div class="meta" style="margin-bottom:10px">15 eniten signaaleja saanutta yritystä. Väri = tila. Napauta palkkia nähdäksesi yrityksen signaalit.</div>
+    <div class="kuva"><canvas id="kaavio"></canvas></div></div>`;
+  kytkeTakaisin();
+  if (typeof Chart === "undefined") return;
+  const kaikki = OSIOT.flatMap(o => rivit(o.l).map(r => ({...r, _l:o.l}))).filter(r => r.Yritys && r.Yritys !== "(tuntematon)");
+  const yritykset = [...new Set(kaikki.map(r => r.Yritys))].sort((a,b) =>
+    kaikki.filter(r => r.Yritys===b).length - kaikki.filter(r => r.Yritys===a).length).slice(0, 15);
+  Chart.defaults.font.family = "'Space Grotesk', sans-serif"; Chart.defaults.font.size = 14; Chart.defaults.color = "#1B1B1B";
+  if (kaavio) kaavio.destroy();
+  kaavio = new Chart(document.getElementById("kaavio"), {type:"bar",
+    data:{labels:yritykset, datasets:TILAT.map(t => ({label:t, backgroundColor:VARI[t], borderColor:"#1B1B1B", borderWidth:2, borderRadius:6,
+      data:yritykset.map(y => kaikki.filter(r => r.Yritys===y && r.Tila===t).length)}))},
+    options:{indexAxis:"y", maintainAspectRatio:false, plugins:{legend:{position:"bottom"}},
+      scales:{x:{stacked:true, ticks:{precision:0}, grid:{color:"rgba(27,27,27,.1)"}}, y:{stacked:true, grid:{display:false}}},
+      onClick:(ev, el) => { if (!el.length) return; const y = yritykset[el[0].index];
+        const l = (kaikki.find(r => r.Yritys === y) || {})._l || "uutiset";
+        tila = {...tila, nakyma:l, yritys:y, suodin:"Kaikki"}; piirra(); window.scrollTo(0,0); }}});
+}
+
+document.addEventListener("keydown", ev => { if (ev.key === "Escape" && tila.nakyma !== "valikko") { tila.nakyma = "valikko"; piirra(); } });
+lataa();
+</script></body></html>
