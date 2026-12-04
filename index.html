@@ -46,6 +46,9 @@
  .laatta .aanne{font-size:12px;font-weight:700;letter-spacing:.14em;color:#D7263D;margin-top:4px}
  .tervehdys .motto{font-size:30px;line-height:1.05;color:var(--tausta)} .tervehdys .motto span{color:#F4B400}
  .tervehdys .luvut{display:flex;gap:34px;text-align:right}
+ .tervehdys .luku{background:none;border:0;color:inherit;text-align:right;cursor:pointer;padding:0;font:inherit}
+ .tervehdys .luku .iso{color:#F4B400}
+ .tervehdys .pienempi{font-size:12px;opacity:.7;margin-top:2px}
  .laatta .ikoni{width:58px;height:58px;border-radius:18px;border:3px solid var(--reuna);display:flex;align-items:center;justify-content:center}
  .laatta .ikoni svg{width:30px;height:30px}
  .laatta .nimi{font-size:26px;line-height:1.1;margin-top:2px}
@@ -303,8 +306,14 @@ OSIOT.sort((a, b) => a.nro.localeCompare(b.nro));
 let data = {}, tila = {nakyma:"valikko", suodin:"Avoimet", yritys:"", haku:""}, kaavio = null;
 const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pvm = s => { if(!s) return ""; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString("fi-FI"); };
-const rivit = l => l === "voitetut"
+const rivit = l => l === "soitettavat"
+  ? [...new Map(["uutiset","kayttajat","markkina","tyopaikat","raportit"].flatMap(x => Object.values(data[x] || {}).map(r => ({...r, _l:x})))
+      .filter(r => ["Uusi","Käsittelyssä"].includes(r.Tila) && (r.Kontaktit || []).length).map(r => [r._l + r.id, r])).values()]
+  : l === "voitetut"
   ? ["uutiset","kayttajat","markkina","tyopaikat","raportit"].flatMap(x => Object.values(data[x] || {}).map(r => ({...r, _l:x})))
+  : l === "kayttajat"
+  ? [...Object.values(data.kayttajat || {}).map(r => ({...r, _l:"kayttajat"})),
+     ...Object.values(data.raportit || {}).filter(r => r["Tilojen käyttäjä"]).map(r => ({...r, _l:"raportit"}))]
   : Object.values(data[l] || {}).map(r => ({...r, _l:l}));
 const avoimet = l => rivit(l).filter(r => ["Uusi","Käsittelyssä"].includes(r.Tila)).length;
 const uudet = l => rivit(l).filter(r => r.Tila === "Uusi").length;
@@ -335,14 +344,16 @@ function piirra(){
 
 function piirraValikko(){
   const tanaan = new Date().toISOString().slice(0,10);
-  const kaikki = OSIOT.flatMap(o => rivit(o.l));
+  const kaikki = [...new Map(OSIOT.flatMap(o => rivit(o.l)).map(r => [r._l + r.id, r])).values()];
   const uusiaTanaan = kaikki.filter(r => (r["Lisätty"]||"").startsWith(tanaan)).length;
-  const avoinna = OSIOT.reduce((s,o) => s + avoimet(o.l), 0);
+  const avoinna = kaikki.filter(r => ["Uusi","Käsittelyssä"].includes(r.Tila)).length;
+  const valmiit = kaikki.filter(r => ["Uusi","Käsittelyssä"].includes(r.Tila) && (r.Kontaktit || []).length).length;
   const voitetut = kaikki.filter(r => r.Tila === "Voitettu").length;
   app.innerHTML = yla() + `
     <div class="tervehdys"><div class="motto dela">Signaali.<br>Soitto.<br><span>Sopimus.</span></div>
       <div class="luvut"><div><div class="iso dela">${uusiaTanaan}</div><div class="pieni">uutta tänään</div></div>
-      <div><div class="iso dela">${avoinna}</div><div class="pieni">avointa soitettavaa</div></div></div></div>
+      <button class="luku" data-l="soitettavat"><div class="iso dela">${valmiit}</div><div class="pieni">soittovalmista ›</div>
+        <div class="pienempi">${avoinna} avointa, joista ${valmiit} yhteyshenkilöllä</div></button></div></div>
     <div class="ruudukko">${OSIOT.map(o => `
       <button class="laatta" data-l="${o.l}">
         <span class="merkki dela ${uudet(o.l) ? "" : "nolla"}" title="uusia">${uudet(o.l)}</span>
@@ -355,16 +366,17 @@ function piirraValikko(){
       ${ST ? "" : `<a class="pyorea" href="/excel">⬇ Excel</a>`}
     </div>`;
   app.querySelectorAll("[data-l]").forEach(b => b.onclick = () => {
-    if (b.dataset.l === "voitetut") { tila = {...tila, nakyma:"voitetut", suodin:"Voitettu", yritys:"", haku:""}; }
+    if (b.dataset.l === "soitettavat") { tila = {...tila, nakyma:"soitettavat", suodin:"Avoimet", yritys:"", haku:""}; }
+    else if (b.dataset.l === "voitetut") { tila = {...tila, nakyma:"voitetut", suodin:"Voitettu", yritys:"", haku:""}; }
     else tila = {...tila, nakyma:b.dataset.l, suodin:"Avoimet", yritys:"", haku:""};
     piirra(); window.scrollTo(0,0);
   });
 }
 
 function otsikko(l){
-  const o = OSIOT.find(x => x.l === l) || (l === "voitetut" ? {nimi:"Voitetut"} : {nimi:"Tilastot"});
+  const o = OSIOT.find(x => x.l === l) || (l === "voitetut" ? {nimi:"Voitetut"} : l === "soitettavat" ? {nimi:"Soittovalmiit"} : {nimi:"Tilastot"});
   return `<button class="pyorea takaisin" id="takaisin">‹ Valikko</button>
-    <div class="otsikkorivi"><span class="kuva-ikoni pieni-ikoni">${l === "voitetut" ? '<span style="font-size:34px">🏆</span>' : (IKONI[l] || IKONI.tilastot)}</span><h2 class="dela">${o.nimi}</h2></div>`;
+    <div class="otsikkorivi"><span class="kuva-ikoni pieni-ikoni">${l === "voitetut" ? '<span style="font-size:34px">🏆</span>' : l === "soitettavat" ? '<span style="font-size:34px">📞</span>' : (IKONI[l] || IKONI.tilastot)}</span><h2 class="dela">${o.nimi}</h2></div>`;
 }
 
 function kytkeTakaisin(){ document.getElementById("takaisin").onclick = () => { tila.nakyma = "valikko"; piirra(); window.scrollTo(0,0); }; }
@@ -433,7 +445,7 @@ function piirraLista(l){
   const yritykset = [...new Set(rivit(l).map(r => r.Yritys))].sort();
   const naytetaan = tila.raja || 30;
   app.innerHTML = otsikko(l) + `
-    <div class="valinnat" ${l === "voitetut" ? 'style="display:none"' : ""}>${["Avoimet","Kaikki","Voitettu","Hävitty"].map(t =>
+    <div class="valinnat" ${l === "voitetut" || l === "soitettavat" ? 'style="display:none"' : ""}>${["Avoimet","Kaikki","Voitettu","Hävitty"].map(t =>
       `<button class="${t===tila.suodin?"valittu":""}" data-s="${t}">${t === "Voitettu" ? "Voitetut" : t === "Hävitty" ? "Hävityt" : t}</button>`).join("")}</div>
     <div class="rajaus"><select id="yritys"><option value="">Kaikki yritykset</option>${yritykset.map(y =>
       `<option ${y===tila.yritys?"selected":""}>${e(y)}</option>`).join("")}</select>
@@ -493,7 +505,8 @@ function piirraTilastot(){
     <div class="kuva"><canvas id="kaavio"></canvas></div></div>`;
   kytkeTakaisin();
   if (typeof Chart === "undefined") return;
-  const kaikki = OSIOT.flatMap(o => rivit(o.l).map(r => ({...r, _l:o.l}))).filter(r => r.Yritys && r.Yritys !== "(tuntematon)");
+  const kaikki = [...new Map(OSIOT.flatMap(o => rivit(o.l)).map(r => [r._l + r.id, r])).values()]
+    .filter(r => r.Yritys && r.Yritys !== "(tuntematon)");
   const yritykset = [...new Set(kaikki.map(r => r.Yritys))].sort((a,b) =>
     kaikki.filter(r => r.Yritys===b).length - kaikki.filter(r => r.Yritys===a).length).slice(0, 15);
   Chart.defaults.font.family = "'Space Grotesk', sans-serif"; Chart.defaults.font.size = 14; Chart.defaults.color = "#1B1B1B";
