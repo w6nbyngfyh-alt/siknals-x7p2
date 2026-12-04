@@ -53,6 +53,7 @@
  .merkki{position:absolute;top:18px;right:18px;min-width:52px;height:52px;padding:0 12px;border-radius:999px;background:var(--reuna);
   color:#fff;display:flex;align-items:center;justify-content:center;font-size:22px}
  .merkki.nolla{background:transparent;color:var(--himmea);border:3px dashed var(--viiva)}
+ .ruudukko .laatta:last-child:nth-child(odd){grid-column:1/-1;min-height:170px}
  .alarivi{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:14px;margin-top:18px}
  .alarivi .pyorea{justify-content:center;border-radius:20px;min-height:64px;font-size:16px}
 
@@ -85,6 +86,12 @@
  .toiminnot .pyorea{min-height:42px;padding:8px 16px;font-size:14px;box-shadow:0 3px 0 #1B1B1B}
  .tilavalinta{border:3px solid var(--reuna);border-radius:999px;padding:8px 14px;font-family:inherit;font-weight:700;font-size:14px;
   min-height:42px;cursor:pointer;background:var(--paneeli)}
+ .kontaktit{margin-top:12px;background:#FFFDF6;border:2px solid var(--reuna);border-radius:16px;padding:10px 14px;font-size:15px}
+ .kontaktit > b{display:block;font-size:12px;letter-spacing:.06em;color:var(--himmea);text-transform:uppercase;margin-bottom:4px}
+ .kontakti{padding:6px 0;border-top:1px solid var(--viiva)} .kontakti:first-of-type{border-top:0}
+ .kontakti .knimi{font-weight:700}
+ .kontakti a{display:inline-block;margin:4px 12px 0 0;color:var(--teksti);font-weight:700;text-decoration-thickness:2px;text-underline-offset:3px}
+ .kontakti a.lahde{font-weight:500;color:var(--himmea);font-size:13px}
  .runko{margin-top:14px;background:var(--tausta);border-radius:16px;padding:14px 18px;display:none}
  .runko.auki{display:block}
  .runko ol{margin:0;padding-left:22px} .runko li{margin-bottom:8px;font-size:16px}
@@ -270,6 +277,12 @@ const IKONI = {
     <rect x="22" y="20" width="46" height="34" rx="8" fill="${T}"/>
     <circle cx="45" cy="32" r="7.5" fill="${Y}"/><path d="M30 54 Q45 36 60 54 Z" fill="${Y}"/>
     <rect x="22" y="60" width="46" height="6" rx="3" fill="${C}"/><rect x="22" y="70" width="28" height="5" rx="2.5" fill="${C}"/></svg>`,
+  kayttajat:`<svg viewBox="0 0 90 84" role="img" aria-label="Tilojen käyttäjät">
+    <path d="M30 26 V18 a15 15 0 0 1 30 0 V26" fill="none" stroke="${K}" stroke-width="5" stroke-linecap="round"/>
+    <path d="M14 26 h62 l-5 52 a5 5 0 0 1 -5 4 H24 a5 5 0 0 1 -5 -4 Z" fill="${P}"/>
+    <circle cx="30" cy="34" r="3.5" fill="${K}"/><circle cx="60" cy="34" r="3.5" fill="${K}"/>
+    <rect x="28" y="46" width="34" height="22" rx="5" fill="${T}"/>
+    <path d="M36 57 l6 6 l13 -13" fill="none" stroke="${Y}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   raportit:`<svg viewBox="0 0 90 84" role="img" aria-label="Raportit">
     <rect x="24" y="4" width="56" height="72" rx="8" fill="${T}"/>
     <rect x="12" y="11" width="56" height="70" rx="8" fill="${W}" stroke="${K}" stroke-width="3"/>
@@ -280,16 +293,18 @@ const IKONI = {
 };
 const OSIOT = [
   {l:"uutiset",   nro:"01", nimi:"Kohdeyritykset", aanne:"KOH-DE-Y-RI-TYK-SET", kuvaus:"Omat kohteet"},
+  {l:"kayttajat", nro:"05", nimi:"Tilojen käyttäjät", aanne:"TI-LO-JEN KÄYT-TÄ-JÄT", kuvaus:"Vuokralaiset"},
   {l:"markkina",  nro:"02", nimi:"Markkinahaku",   aanne:"MARK-KI-NA-HA-KU",    kuvaus:"Koko markkina"},
   {l:"tyopaikat", nro:"03", nimi:"Rekrytoinnit",   aanne:"REK-RY-TOIN-NIT",     kuvaus:"Avoimet paikat"},
   {l:"raportit",  nro:"04", nimi:"Raportit",       aanne:"RA-POR-TIT",          kuvaus:"Luettu valmiiksi"},
 ];
 const ST = !!window.SIKNALS_STAATTINEN;
+OSIOT.sort((a, b) => a.nro.localeCompare(b.nro));
 let data = {}, tila = {nakyma:"valikko", suodin:"Avoimet", yritys:"", haku:""}, kaavio = null;
 const e = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pvm = s => { if(!s) return ""; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString("fi-FI"); };
 const rivit = l => l === "voitetut"
-  ? ["uutiset","markkina","tyopaikat","raportit"].flatMap(x => Object.values(data[x] || {}).map(r => ({...r, _l:x})))
+  ? ["uutiset","kayttajat","markkina","tyopaikat","raportit"].flatMap(x => Object.values(data[x] || {}).map(r => ({...r, _l:x})))
   : Object.values(data[l] || {}).map(r => ({...r, _l:l}));
 const avoimet = l => rivit(l).filter(r => ["Uusi","Käsittelyssä"].includes(r.Tila)).length;
 const uudet = l => rivit(l).filter(r => r.Tila === "Uusi").length;
@@ -367,6 +382,18 @@ function runkoHtml(r){
     const m = x.match(/^\d+\.\s*([^:]+):\s*(.*)$/); return m ? `<li><b>${e(m[1])}</b>${e(m[2])}</li>` : `<li>${e(x)}</li>`; }).join("") + `</ol></div>`;
 }
 
+function kontaktitHtml(s){
+  const k = s.Kontaktit || [];
+  if (!k.length) return "";
+  return `<div class="kontaktit"><b>Yhteyshenkilö${k.length > 1 ? "t" : ""}</b>` + k.map(x => `<div class="kontakti">
+    <span class="knimi">${e(x.nimi)}</span>${x.titteli ? ` · ${e(x.titteli)}` : ""}<br>
+    ${x.puhelin ? `<a href="tel:${e(x.puhelin.replace(/\s/g, ""))}">📞 ${e(x.puhelin)}</a>` : ""}
+    ${x.sahkoposti ? `<a href="mailto:${e(x.sahkoposti)}">✉ ${e(x.sahkoposti)}</a>` : ""}
+    ${x.linkedin && x.linkedin.startsWith("http") ? `<a href="${e(x.linkedin)}" target="_blank" rel="noopener">LinkedIn</a>` : ""}
+    ${x.lahde && x.lahde.startsWith("http") ? `<a href="${e(x.lahde)}" target="_blank" rel="noopener" class="lahde">lähde</a>` : ""}
+  </div>`).join("") + `</div>`;
+}
+
 function kortti(l, s){
   const raportti = l === "raportit";
   const otsikkoTeksti = raportti ? (s.Myyntikulma && s.Myyntikulma !== "-" ? s.Myyntikulma : s.Raportti) : s["Uutisen otsikko"];
@@ -383,6 +410,7 @@ function kortti(l, s){
     <div class="otsikko">${linkki ? `<a href="${e(s.Linkki)}" target="_blank" rel="noopener">${e(otsikkoTeksti)}</a>` : e(otsikkoTeksti)}</div>
     ${tagit ? `<div class="tagit">${tagit}</div>` : ""}
     ${kentat ? `<div class="kentat">${kentat}</div>` : ""}
+    ${kontaktitHtml(s)}
     ${runkoHtml(s)}
     <textarea placeholder="Muistiinpanot: kenelle soitit, mitä sovittiin…" class="${s.Muistiinpanot ? "auki" : ""}">${e(s.Muistiinpanot)}</textarea>
     <div class="toiminnot">
@@ -391,6 +419,7 @@ function kortti(l, s){
         ${TILAT.map(t => `<option ${t===s.Tila?"selected":""}>${t}</option>`).join("")}</select>
       <button class="pyorea nayta-muistio">✎ Muistio</button>
       ${!ST && l === "markkina" && s.Yritys !== "(tuntematon)" ? `<button class="pyorea seuraa">+ Seuraa</button>` : ""}
+      ${!ST && !(s.Kontaktit || []).length && s.Yritys && s.Yritys !== "(tuntematon)" ? `<button class="pyorea hae-kontakti">👤 Hae yhteyshenkilö</button>` : ""}
       ${s.Tila === "Uusi" ? `<button class="pyorea turha" title="Piilota tämä signaali">✕ Ei relevantti</button>` : ""}
     </div></div>`;
 }
@@ -432,6 +461,11 @@ function piirraLista(l){
     k.querySelector(".tilavalinta").onchange = async ev => {
       await fetch("/tila", {method:"POST", body: JSON.stringify({lista:l, id, tila: ev.target.value})});
       data[l][id].Tila = ev.target.value; ilmoita(`Tila: ${ev.target.value}`); piirra();
+    };
+    const hk = k.querySelector(".hae-kontakti"); if (hk) hk.onclick = async () => {
+      hk.disabled = true; hk.textContent = "Etsitään… (n. 30 s)";
+      await fetch("/kontakti", {method:"POST", body: JSON.stringify({yritys: data[l][id].Yritys})});
+      await lataa(); ilmoita("Haku valmis");
     };
     const tb = k.querySelector(".turha"); if (tb) tb.onclick = async () => {
       await fetch("/tila", {method:"POST", body: JSON.stringify({lista:l, id, tila:"Ei relevantti"})});
