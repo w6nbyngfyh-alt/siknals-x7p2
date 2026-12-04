@@ -1,0 +1,1 @@
+{"name": "Siknals", "short_name": "Siknals", "display": "standalone", "start_url": "./", "background_color": "#F1E6CC", "theme_color": "#F1E6CC", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}
