@@ -140,10 +140,73 @@ window.SIKNALS_STAATTINEN = true;
   const AVAIN = 'siknals_avain';
   let ratkaise; const lupaus = new Promise(r => ratkaise = r);
   const alkup = window.fetch.bind(window);
-  window.fetch = async (url) => {
+  const MUUTOKSET = 'siknals_muutokset', TOKEN = 'siknals_token';
+  // Repo päätellään sivun osoitteesta: https://kayttaja.github.io/repo/
+  const GH = {kayttaja: location.hostname.split('.')[0], repo: location.pathname.split('/')[1]};
+  let RAAKA = null, SUOLA = null, KIERR = null;
+  const lueM = () => { try { return JSON.parse(localStorage.getItem(MUUTOKSET) || '[]'); } catch (e) { return []; } };
+  const tallM = m => { try { localStorage.setItem(MUUTOKSET, JSON.stringify(m)); } catch (e) {} };
+  function token(){
+    let t = ''; try { t = localStorage.getItem(TOKEN) || ''; } catch (e) {}
+    if (!t) {
+      t = (prompt('Jotta kuittaukset siirtyvät Maciin, liitä tähän kerran puhelimen GitHub-token ' +
+                  '(vain tähän repoon, Contents: Read and write). Se tallentuu vain tähän puhelimeen.') || '').trim();
+      if (t) { try { localStorage.setItem(TOKEN, t); } catch (e) {} }
+    }
+    return t;
+  }
+  window.fetch = async (url, opts) => {
     if (url === '/data') return new Response(JSON.stringify(await lupaus));
+    if (url === '/tila') {
+      const b = JSON.parse((opts && opts.body) || '{}');
+      const m = lueM(); m.push({...b, aika: new Date().toISOString(), lahetetty: false}); tallM(m);
+      laheta(true);
+      return new Response('{"ok":true}');
+    }
     return new Response('{"ok":false}', {status: 403});
   };
+  async function salaa(obj){
+    const aes = await crypto.subtle.importKey('raw', RAAKA.slice(0,32), 'AES-CTR', false, ['encrypt']);
+    const mac = await crypto.subtle.importKey('raw', RAAKA.slice(32), {name:'HMAC', hash:'SHA-256'}, false, ['sign']);
+    const pakattu = new Uint8Array(await new Response(new Blob([JSON.stringify(obj)]).stream()
+      .pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+    const iv = new Uint8Array(16); crypto.getRandomValues(iv.subarray(0, 8));
+    const c = new Uint8Array(await crypto.subtle.encrypt({name:'AES-CTR', counter: iv, length: 64}, aes, pakattu));
+    const v = new Uint8Array(iv.length + c.length); v.set(iv); v.set(c, iv.length);
+    const t = new Uint8Array(await crypto.subtle.sign('HMAC', mac, v));
+    return {v:1, suola:SUOLA, kierrokset:KIERR, iv:tob64(iv), data:tob64(c), mac:tob64(t)};
+  }
+  let lahetys = false;
+  async function laheta(kysy){
+    if (lahetys || !RAAKA) return;
+    const odottaa = lueM().filter(x => !x.lahetetty);
+    if (!odottaa.length) return;
+    let t = ''; try { t = localStorage.getItem(TOKEN) || ''; } catch (e) {}
+    if (!t && kysy) t = token();
+    if (!t) return;
+    lahetys = true;
+    try {
+      const P = await salaa(odottaa.map(({lahetetty, ...x}) => x));
+      const nimi = `muutokset/${Date.now()}-${Math.random().toString(36).slice(2,8)}.json`;
+      const r = await alkup(`https://api.github.com/repos/${GH.kayttaja}/${GH.repo}/contents/${nimi}`, {method:'PUT',
+        headers:{'Authorization':'Bearer ' + t, 'Accept':'application/vnd.github+json'},
+        body: JSON.stringify({message:'Muutos puhelimesta', content: btoa(JSON.stringify(P))})});
+      if (r.ok) { const ids = new Set(odottaa.map(x => x.aika)); tallM(lueM().map(x => ids.has(x.aika) ? {...x, lahetetty:true} : x)); }
+      else if (r.status === 401 || r.status === 403 || r.status === 404) {
+        try { localStorage.removeItem(TOKEN); } catch (e) {}
+        alert('Kuittausta ei saatu Maciin: token ei kelpaa. Muutos on tallessa puhelimessa, ja token kysytään seuraavalla kerralla uudelleen.');
+      }
+    } catch (e) {} finally { lahetys = false; }
+  }
+  function yhdista(d){
+    // Näytetään puhelimen omat muutokset, joita Mac ei ole vielä ehtinyt julkaista
+    const julk = d._julkaistu || '';
+    const m = lueM().filter(x => !x.lahetetty || x.aika > julk); tallM(m);
+    for (const x of m) { const r = (d[x.lista] || {})[x.id]; if (!r) continue;
+      if (x.tila) r.Tila = x.tila; if (x.muistiinpanot !== undefined) r.Muistiinpanot = x.muistiinpanot; }
+    return d;
+  }
+  async function valmis(P, raaka, d){ RAAKA = raaka; SUOLA = P.suola; KIERR = P.kierrokset; ratkaise(yhdista(d)); laheta(false); }
   const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
   const tob64 = u => btoa(String.fromCharCode(...u));
   async function johda(ss, sl, k){
@@ -163,7 +226,7 @@ window.SIKNALS_STAATTINEN = true;
     const P = await (await alkup('data.json?' + Date.now(), {cache:'no-store'})).json();
     try {
       const m = localStorage.getItem(AVAIN);
-      if (m && m.split(':')[0] === P.suola) { ratkaise(await pura(P, b64(m.split(':')[1]))); return; }
+      if (m && m.split(':')[0] === P.suola) { const r = b64(m.split(':')[1]); await valmis(P, r, await pura(P, r)); return; }
     } catch (e) {}
     const portti = document.getElementById('portti'); portti.style.display = 'flex';
     document.getElementById('lomake').onsubmit = async ev => {
@@ -172,7 +235,7 @@ window.SIKNALS_STAATTINEN = true;
         const raaka = await johda(document.getElementById('ss').value, b64(P.suola), P.kierrokset);
         const d = await pura(P, raaka);
         if (document.getElementById('mm').checked) { try { localStorage.setItem(AVAIN, P.suola + ':' + tob64(raaka)); } catch (e) {} }
-        portti.style.display = 'none'; ratkaise(d);
+        portti.style.display = 'none'; await valmis(P, raaka, d);
       } catch (e) { v.textContent = 'Väärä salasana.'; }
     };
   }
@@ -319,14 +382,14 @@ function kortti(l, s){
     ${tagit ? `<div class="tagit">${tagit}</div>` : ""}
     ${kentat ? `<div class="kentat">${kentat}</div>` : ""}
     ${runkoHtml(s)}
-    ${ST ? (s.Muistiinpanot ? `<div class="runko auki"><b>Muistiinpanot</b><br>${e(s.Muistiinpanot)}</div>` : "") : `<textarea placeholder="Muistiinpanot: kenelle soitit, mitä sovittiin…" class="${s.Muistiinpanot ? "auki" : ""}">${e(s.Muistiinpanot)}</textarea>`}
+    <textarea placeholder="Muistiinpanot: kenelle soitit, mitä sovittiin…" class="${s.Muistiinpanot ? "auki" : ""}">${e(s.Muistiinpanot)}</textarea>
     <div class="toiminnot">
       ${s.Puhelurunko ? `<button class="pyorea nayta-runko">📞 Puhelurunko</button>` : ""}
-      ${ST ? `<span class="tilavalinta" style="cursor:default;background:${VARI[s.Tila]||VARI.Uusi};color:${["Uusi","Käsitelty","Ei relevantti"].includes(s.Tila)?"#1B1B1B":"#fff"}">${e(s.Tila||"Uusi")}</span>` : `<select class="tilavalinta" aria-label="Tila" style="background:${VARI[s.Tila]||VARI.Uusi};color:${["Uusi","Käsitelty","Ei relevantti"].includes(s.Tila)?"#1B1B1B":"#fff"}">
+      <select class="tilavalinta" aria-label="Tila" style="background:${VARI[s.Tila]||VARI.Uusi};color:${["Uusi","Käsitelty","Ei relevantti"].includes(s.Tila)?"#1B1B1B":"#fff"}">
         ${TILAT.map(t => `<option ${t===s.Tila?"selected":""}>${t}</option>`).join("")}</select>
-      <button class="pyorea nayta-muistio">✎ Muistio</button>`}
+      <button class="pyorea nayta-muistio">✎ Muistio</button>
       ${!ST && l === "markkina" && s.Yritys !== "(tuntematon)" ? `<button class="pyorea seuraa">+ Seuraa</button>` : ""}
-      ${!ST && s.Tila === "Uusi" ? `<button class="pyorea turha" title="Piilota tämä signaali">✕ Ei relevantti</button>` : ""}
+      ${s.Tila === "Uusi" ? `<button class="pyorea turha" title="Piilota tämä signaali">✕ Ei relevantti</button>` : ""}
     </div></div>`;
 }
 
@@ -358,7 +421,6 @@ function piirraLista(l){
   app.querySelectorAll(".kortti[data-id]").forEach(k => {
     const id = k.dataset.id, l = k.dataset.l;
     const rb = k.querySelector(".nayta-runko"); if (rb) rb.onclick = () => k.querySelector(".runko").classList.toggle("auki");
-    if (ST) { return; }
     k.querySelector(".nayta-muistio").onclick = () => { const t = k.querySelector("textarea"); t.classList.toggle("auki"); t.focus(); };
     k.querySelector("textarea").onblur = async ev => {
       if ((data[l][id].Muistiinpanot || "") === ev.target.value) return;
