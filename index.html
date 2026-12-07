@@ -84,6 +84,7 @@
  .tagit{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
  .tagi{background:var(--tausta);border-radius:999px;padding:3px 11px;font-size:13px;font-weight:700}
  .tagi.vahva{background:#F4B400}
+ .tiivistelma{margin:4px 0 8px;font-size:15px;line-height:1.45}
  .pisteet{display:inline-flex;align-items:center;gap:4px;font-size:13px;font-weight:700;color:var(--kulta)}
  .toiminnot{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}
  .toiminnot .pyorea{min-height:42px;padding:8px 16px;font-size:14px;box-shadow:0 3px 0 #1B1B1B}
@@ -411,7 +412,7 @@ function kortti(l, s){
   const otsikkoTeksti = raportti ? (s.Myyntikulma && s.Myyntikulma !== "-" ? s.Myyntikulma : s.Raportti) : s["Uutisen otsikko"];
   const linkki = !raportti && s.Linkki && String(s.Linkki).startsWith("http");
   const tagit = (raportti ? [s.Raporttityyppi].filter(Boolean) : (s.Signaali||"").split(", ").filter(Boolean))
-    .map(t => `<span class="tagi ${t==="Oma alue"?"vahva":""}">${e(t)}</span>`).join("");
+    .map(t => `<span class="tagi ${t==="Oma alue"||t==="Suomi"?"vahva":""}">${e(t)}</span>`).join("");
   const kentat = raportti ? ["Tavoitteet","Suunnitellut toimenpiteet","Haasteet","Kohteet"].filter(k => s[k] && s[k] !== "-")
     .map(k => `<div><b>${k}</b>${e(s[k])}</div>`).join("") : "";
   return `<div class="kortti" data-id="${e(s.id)}" data-l="${l}">
@@ -420,6 +421,7 @@ function kortti(l, s){
     <div class="meta">${[raportti ? e(s.Raportti) : pvm(s.Pvm), e(s["Lähde"]||""), raportti ? e(s.Maininnat||"") : ""].filter(Boolean).join(" · ")}
       &nbsp;<span class="pisteet">★ ${e(s.Pisteet)}</span></div>
     <div class="otsikko">${linkki ? `<a href="${e(s.Linkki)}" target="_blank" rel="noopener">${e(otsikkoTeksti)}</a>` : e(otsikkoTeksti)}</div>
+    ${s["Tiivistelmä"] ? `<p class="tiivistelma">${e(s["Tiivistelmä"])}</p>` : ""}
     ${tagit ? `<div class="tagit">${tagit}</div>` : ""}
     ${kentat ? `<div class="kentat">${kentat}</div>` : ""}
     ${kontaktitHtml(s)}
