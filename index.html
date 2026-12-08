@@ -209,7 +209,11 @@ window.SIKNALS_STAATTINEN = true;
         try { localStorage.removeItem(TOKEN); } catch (e) {}
         alert('Kuittausta ei saatu Maciin: token ei kelpaa. Muutos on tallessa puhelimessa, ja token kysytään seuraavalla kerralla uudelleen.');
       }
-    } catch (e) {} finally { lahetys = false; }
+    } catch (e) {} finally {
+      lahetys = false;
+      // jos jonoon tuli lisää muutoksia lähetyksen aikana (esim. joukkopiilotus), lähetetään nekin
+      if (lueM().some(x => !x.lahetetty)) setTimeout(() => laheta(false), 800);
+    }
   }
   function yhdista(d){
     // Näytetään puhelimen omat muutokset, joita Mac ei ole vielä ehtinyt julkaista
@@ -454,6 +458,8 @@ function piirraLista(l){
       <input type="search" id="haku" placeholder="Hae…" value="${e(tila.haku)}"></div>
     ${l === "raportit" ? `<button class="pyorea" id="poiminnat" style="margin-bottom:18px">Näytä raporttien lauseet</button>` : ""}
     <div id="kortit">${lista.length ? lista.slice(0, naytetaan).map(s => kortti(s._l, s)).join("") : `<div class="tyhja">Ei signaaleja tällä rajauksella 🎉</div>`}</div>
+    ${tila.yritys && lista.some(r => r.Tila === "Uusi") && l !== "soitettavat" && l !== "voitetut"
+      ? `<button class="pyorea lisaa" id="piilotakaikki">✕ Piilota kaikki ${e(tila.yritys)}n uudet (${lista.filter(r => r.Tila === "Uusi").length})</button>` : ""}
     ${lista.length > naytetaan ? `<button class="pyorea lisaa" id="lisaa">Näytä lisää (${lista.length - naytetaan})</button>` : ""}`;
   kytkeTakaisin();
   app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { tila.suodin = b.dataset.s; tila.raja = 30; piirra(); });
@@ -462,6 +468,15 @@ function piirraLista(l){
   haku.oninput = ev => { tila.haku = ev.target.value; clearTimeout(haku.t); haku.t = setTimeout(() => { piirra();
     const h = document.getElementById("haku"); h.focus(); h.setSelectionRange(h.value.length, h.value.length); }, 300); };
   const lisaa = document.getElementById("lisaa"); if (lisaa) lisaa.onclick = () => { tila.raja = naytetaan + 30; piirra(); };
+  const pk = document.getElementById("piilotakaikki"); if (pk) pk.onclick = async () => {
+    const kohteet = lista.filter(r => r.Tila === "Uusi");
+    if (!confirm(`Piilotetaanko ${kohteet.length} uutta signaalia yritykseltä ${tila.yritys}? Ne löytyvät jatkossa Kaikki-näkymästä.`)) return;
+    for (const r of kohteet) {
+      await fetch("/tila", {method:"POST", body: JSON.stringify({lista:r._l, id:r.id, tila:"Ei relevantti"})});
+      data[r._l][r.id].Tila = "Ei relevantti";
+    }
+    ilmoita(`${kohteet.length} signaalia piilotettu`); piirra();
+  };
   const pm = document.getElementById("poiminnat"); if (pm) pm.onclick = () => { tila.nakyma = "poiminnat"; piirra(); };
   app.querySelectorAll(".kortti[data-id]").forEach(k => {
     const id = k.dataset.id, l = k.dataset.l;
